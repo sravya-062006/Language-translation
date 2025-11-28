@@ -1,0 +1,59 @@
+# STEP 1: Install required libraries
+!pip install SpeechRecognition
+!pip install googletrans==4.0.0rc1
+!pip install gTTS
+!pip install noisereduce
+!pip install librosa soundfile
+# STEP 2: Import all libraries
+import speech_recognition as sr
+from googletrans import Translator
+from gtts import gTTS
+from IPython.display import Audio
+import noisereduce as nr
+import librosa
+import soundfile as sf
+from google.colab import files
+# ✅ STEP 3: Upload your audio file (.wav or .flac format)
+uploaded = files.upload()
+audio_file = list(uploaded.keys())[0]
+print(f"Uploaded file: {audio_file}")
+# STEP 4: Noise Reduction
+# Load audio using librosa
+print("🔇 Performing noise reduction...")
+y, sr_rate = librosa.load(audio_file, sr=None)
+reduced_noise = nr.reduce_noise(y=y, sr=sr_rate)
+
+# Save cleaned audio to .wav
+cleaned_audio_path = "cleaned_audio.wav"
+sf.write(cleaned_audio_path, reduced_noise, sr_rate)
+print("✅ Cleaned audio saved as:", cleaned_audio_path)
+# STEP 5: Speech-to-Text
+recognizer = sr.Recognizer()
+
+with sr.AudioFile(cleaned_audio_path) as source:
+    print("🎙️ Calibrating for ambient noise...")
+    recognizer.adjust_for_ambient_noise(source, duration=1)
+    print("🎧 Listening...")
+    audio = recognizer.record(source)
+
+try:
+    original_text = recognizer.recognize_google(audio)
+    print("\n📝 Extracted Text:", original_text)
+except sr.UnknownValueError:
+    print("❌ Could not understand the audio.")
+except sr.RequestError as e:
+    print(f"❌ API Error: {e}")
+# STEP 6: Translate to another language
+translator = Translator()
+target_lang = 'hi'
+
+translated = translator.translate(original_text, dest=target_lang)
+translated_text = translated.text
+print("\n🌐 Translated Text:", translated_text)
+# STEP 7: Text-to-Speech Output
+tts = gTTS(text=translated_text, lang=target_lang)
+output_audio = "final_output.mp3"
+tts.save(output_audio)
+
+print("\n🔊 Final Audio Output:")
+Audio(output_audio)
